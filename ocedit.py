@@ -47,6 +47,7 @@ RUNNER_LABELS = {
     "sglang": "SGLang",
     "lmstudio": "LM Studio",
     "openai": "OpenAI互換",
+    "tensorfold": "tensorfold"
 }
 
 SCHEMA_URL = "https://opencode.ai/config.json"
