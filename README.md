@@ -67,7 +67,8 @@ python3 ocedit.py add [HOST] [オプション]
 | `-p PORT`, `--port PORT` | 調べるポートを追加する（複数回指定できる） |
 | `--prefix NAME` | provider ID の接頭辞（既定: `spark`） |
 | `--label NAME` | opencode に表示される provider 名（既定: `DGX Spark`） |
-| `--api-key KEY` | ランナーの API キー（vLLM を `--api-key` 付きで起動したときなど） |
+| `--api-key KEY` | API キー（`{env:環境変数名}` 形式も可、既定: `OCEDIT_API_KEY`） |
+| `--api-key-env VAR` | API キーの環境変数名（`opencode.json` には `{env:VAR}` として保存） |
 | `--context N` | コンテキスト長を手動で指定する |
 | `--output N` | 最大出力トークン数を手動で指定する |
 | `--timeout SEC` | 1 回の問い合わせのタイムアウト秒数（既定: 2） |
@@ -105,6 +106,17 @@ python3 ocedit.py add spark.local:8000 -y --prune
 python3 ocedit.py add spark.local -p 8001
 ```
 
+**LiteLLM など認証キーが必要なサービスを使うとき**
+
+API キーを `opencode.json` に直接書きたくない場合は、`--api-key-env`（または `--api-key '{env:変数名}'`）を使うと `{env:変数名}` の参照形式で保存できます。
+
+```bash
+export LITELLM_API_KEY=sk-...
+python3 ocedit.py add http://spark.local:4000 --api-key-env LITELLM_API_KEY --prefix litellm --label LiteLLM
+```
+
+認証が必要なエンドポイントに対してキーを指定せずに実行した場合は、対話モードでは入力プロンプトが表示され、`-y` や非対話環境では認証エラーとして通知されます。また、`opencode.json` に既に `apiKey` が設定されているプロバイダは再指定なしで更新できます。
+
 **プロジェクト単位の設定に書きたいとき**
 
 ```bash
@@ -122,6 +134,7 @@ python3 ocedit.py add spark.local -c ./opencode.json
 | 8080 | llama.cpp（llama-server） |
 | 30000 | SGLang |
 | 1234 | LM Studio |
+| 4000 | LiteLLM |
 
 各ポートの `/v1/models` に問い合わせ、返事があったものを登録対象にします。OpenAI 互換の `/v1/models` を持っていれば、上の表にないランナーでも登録できます。
 
@@ -129,7 +142,8 @@ python3 ocedit.py add spark.local -c ./opencode.json
 
 1. `/v1/models` の `owned_by` が `vllm`、`llamacpp`、`sglang` なら、それぞれのランナーと判断します。
 2. `/api/version` が応答すれば Ollama と判断します。
-3. どちらでもなければ、ポート番号から推測します。
+3. `/model/info`（または `/v1/model/info`）が応答すれば LiteLLM と判断します。
+4. どれでもなければ、ポート番号から推測します。
 
 ### コンテキスト長
 
@@ -140,6 +154,7 @@ opencode は `limit.context` を見て、会話が長くなったときに要約
 | vLLM | `/v1/models` の `max_model_len` |
 | llama.cpp | `/props` の `n_ctx`（取れなければ学習時のコンテキスト長） |
 | Ollama | Modelfile の `num_ctx`（なければモデル本来のコンテキスト長） |
+| LiteLLM | `/model/info` の `max_input_tokens`（最大出力も `max_output_tokens` から取得） |
 
 最大出力（`limit.output`）は `min(16384, コンテキスト長 / 4)` にします。vLLM は「入力トークン数＋最大出力」がコンテキスト長を超えるとエラーを返すため、出力側を控えめにしています。
 
